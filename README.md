@@ -8,6 +8,14 @@ The original "Batalla de Exs" bracket (same design and behaviour), plus live vot
 - **📱 Móviles** opens a panel with a QR code, a link and a room code. In the **1 vs 1** view, **📱 Abrir votación** starts a countdown. Phone votes add up live on the big screen. When the time runs out, the duel closes on its own and the winner gets the ¡PEOR! stamp. A tie shows the original tie message, so you can break it with +/−.
 - **Phones** (`?sala=CODE`): two big buttons in the same comic style. Each guest can change their vote until time runs out, then sees the result.
 
+### Points and minigames
+
+- **Joining:** each guest types a name on their phone and starts with 200 points.
+- **Voting points:** each duel has a pot of 1,000 points, split among the guests who voted for the most-voted contestant. Faster voters get a bigger share.
+- **Minigames:** after the quarterfinals and after the semifinals, the host panel offers seven betting games: roulette (Ruleta), horse race (Carrera de caballos), penalty (Penalti), crash (Bomba), higher or lower (Mayor o menor), slot machine (Tragaperras) and dice (Dados). Guests bet 10%, 25%, 50% or all of their points from the phone. Anyone with fewer than 50 points is topped up to 50 when a game starts. The host can play as many as they like, then presses "Empezar las semis" or "Empezar la final".
+- **Ranking:** the 🏆 Ranking tab shows the guest leaderboard. Phones show each guest's points and position.
+- **Saving:** points are saved in the host's browser. "Reiniciar" and "Sortear cruces" clear votes and points.
+
 The live part uses Supabase Realtime *broadcast*. There are no tables, no database and no logins. The host's browser keeps the scores.
 
 ## Setup (once, about 5 minutes)

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batalla de Exs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Rubik:wght@400;600;800&display=swap">
+<style>
+/* VOICE: gamberro, cómic de peleas, fiesta entre amigos
+   IDEA: una página de cómic/arcade donde cada duelo es una viñeta de combate
+   PICTURE: el bracket mismo, con viñetas, tramado y estallidos de K.O.
+   COLOUR+TYPE: amarillo cómic, magenta y cian sobre tinta negra; Bangers + Rubik
+   LAYOUT: bracket en espejo que converge en la final central, con conectores; plantilla debajo */
+:root{color-scheme:light dark;--bg:light-dark(#fff6d6,#14101c);--ink:light-dark(#111,#f6f0ff);--panel:light-dark(#fff,#221b30);--y:#ffd400;--m:#ff2e88;--c:#19c3ff;--line:light-dark(#111,#000);--dot:light-dark(#0000001a,#ffffff14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(var(--dot) 1.4px,transparent 1.6px) 0 0/12px 12px;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.bang{font-family:Bangers,Impact,sans-serif;letter-spacing:.02em;font-weight:400}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-bottom:0}
+.title{display:flex;align-items:center;gap:14px}
+.title svg{width:84px;height:84px;flex:none}
+h1{margin:0;font-size:clamp(40px,8vw,64px);line-height:1;color:var(--y);-webkit-text-stroke:2px #111;paint-order:stroke fill;text-shadow:4px 4px 0 var(--m)}
+.sub{margin:2px 0 0;font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:8px 14px;border:3px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-weight:800;box-shadow:3px 3px 0 var(--line)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.btn.hot{background:var(--m);color:#fff}
+.seg{display:flex}.seg .btn{border-radius:0}.seg .btn:first-child{border-radius:6px 0 0 6px}.seg .btn:last-child{border-radius:0 6px 6px 0;margin-left:-3px}
+.seg .btn.on{background:var(--y);color:#111}
+[hidden]{display:none!important}
+</style>
+<header class="band top wrap">
+  <div class="title">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,2 61,30 92,18 74,44 98,58 67,63 74,95 50,74 26,95 33,63 2,58 26,44 8,18 39,30" fill="#ffd400" stroke="#111" stroke-width="4" stroke-linejoin="round"/><text x="50" y="62" text-anchor="middle" font-family="Bangers,Impact" font-size="30" fill="#ff2e88" stroke="#111" stroke-width="1.5">VS</text></svg>
+    <div>
+      <h1>Batalla de Exs</h1>
+      <p class="sub">Gala Extravaganza 2026 · ¿Quién tuvo la peor ex?</p>
+    </div>
+  </div>
+  <div class="tools">
+    <div class="seg" role="tablist" aria-label="Vista">
+      <button class="btn on" id="vB" role="tab" aria-selected="true">Bracket</button>
+      <button class="btn" id="vD" role="tab" aria-selected="false">1 vs 1</button>
+    </div>
+    <button class="btn" id="shuffle">🔀 Sortear cruces</button>
+    <button class="btn hot" id="reset">Reiniciar</button>
+  </div>
+</header>
+
+<style>
+.bkscroll{overflow-x:auto;padding:8px 4px 16px;margin-inline:-4px}
+.hint{display:none;margin:0 0 6px;font-size:13px;font-weight:600;opacity:.7}
+.bracket{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto 1fr;column-gap:46px;row-gap:18px;min-width:1040px;min-height:640px}
+.bracket>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;color:var(--ink)}
+.rh{grid-row:1;justify-self:center;margin:0;font-size:24px;line-height:1;background:var(--c);color:#111;border:3px solid var(--line);padding:4px 10px;transform:rotate(-2deg);box-shadow:3px 3px 0 var(--line);position:relative;z-index:1}
+.rh.fin{background:var(--m);color:#fff}
+.col{grid-row:2;display:flex;flex-direction:column;justify-content:space-around;gap:24px;position:relative;z-index:1}
+.col.mid{justify-content:center}
+.col.mid .champ{position:absolute;left:-14px;right:-14px;top:0}
+.col.mid .match{border-width:4px;box-shadow:6px 6px 0 var(--m)}
+.bracket .match{padding:6px;font-size:14px}
+.bracket .f{padding:4px 5px;gap:2px;grid-template-columns:minmax(0,1fr)}
+.bracket .vote{justify-content:flex-end;margin-top:-2px}
+.bracket .f.w .vote,.bracket .f.l .vote{position:absolute;right:8px;margin-top:0}
+.bracket .f{position:relative}
+.bracket .f.w .n,.bracket .f.l .n{padding-right:28px}
+.bracket .f .by{font-size:12px}
+.bracket .vote button{width:30px;height:30px}
+.bracket .vote b{font-size:18px}
+.bracket .acts button{min-height:34px;font-size:13px}
+.bracket .ko{font-size:24px;top:-16px;right:-10px}
+.match{position:relative;background:var(--panel);border:3px solid var(--line);border-radius:4px;box-shadow:5px 5px 0 var(--line);padding:8px;transition:transform .15s}
+.match.done{background:light-dark(#fffbe8,#2a2238)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px;border-radius:3px}
+.f+.f{border-top:2px dashed var(--line)}
+.f .n{font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.f .by{display:block;font-weight:400;font-size:13px;opacity:.75}
+.f.w{background:var(--m);color:#fff}
+.f.l{opacity:.4;text-decoration:line-through}
+.f.tbd .n{opacity:.45;font-style:italic;font-weight:400}
+.vote{display:flex;align-items:center;gap:4px}
+.vote button{width:36px;height:36px;border:2px solid var(--line);border-radius:50%;background:var(--y);color:#111;font-weight:800;line-height:1}
+.vote b{min-width:2ch;text-align:center;font-size:20px;font-family:Bangers,Impact,sans-serif}
+.acts{display:flex;gap:6px;margin-top:6px}
+.acts button{flex:1;min-height:40px;border:2px solid var(--line);border-radius:4px;font-weight:800;background:var(--y);color:#111}
+.acts .undo{flex:none;background:var(--panel);color:var(--ink)}
+.msg{font-size:13px;color:var(--m);font-weight:600;margin:4px 2px 0;min-height:0}
+.ko{position:absolute;right:-12px;top:-18px;font-family:Bangers,Impact;font-size:30px;color:var(--y);-webkit-text-stroke:1.5px #111;paint-order:stroke fill;transform:rotate(12deg);animation:pop .4s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:scale(1) rotate(12deg)}}
+.champ{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;background:var(--y);color:#111;border:4px solid var(--line);box-shadow:6px 6px 0 var(--line);padding:18px 12px;clip-path:polygon(0 4%,8% 0,50% 3%,92% 0,100% 6%,97% 50%,100% 94%,90% 100%,50% 97%,8% 100%,0 95%,3% 50%)}
+.champ .lbl{font-family:Bangers,Impact;font-size:26px;line-height:1}
+.champ .who{font-family:Bangers,Impact;font-size:clamp(26px,3vw,38px);line-height:1.05;color:var(--m);-webkit-text-stroke:1.5px #111;paint-order:stroke fill;overflow-wrap:anywhere}
+.champ .by{font-weight:600}
+.champ.empty .who{color:#111;opacity:.35;-webkit-text-stroke:0}
+@media(max-width:1100px){.hint{display:block}}
+</style>
+<main class="band wrap">
+  <p class="hint">Desliza hacia los lados para ver el bracket entero →</p>
+  <div class="bkscroll"><div class="bracket" id="bracket"></div></div>
+</main>
+
+<style>
+.duel{display:grid;gap:16px}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dnav .lbl{font-family:Bangers,Impact;font-size:clamp(26px,4vw,38px);line-height:1;text-align:center;background:var(--c);color:#111;border:3px solid var(--line);padding:6px 14px;transform:rotate(-1.5deg);box-shadow:4px 4px 0 var(--line)}
+.dnav .btn{min-width:48px;font-size:20px}
+.ring{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:0}
+.side{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:clamp(260px,42vh,420px);padding:clamp(16px,3vw,32px);border:4px solid var(--line);box-shadow:6px 6px 0 var(--line);color:#111;overflow:hidden}
+.side.a{background:var(--m);clip-path:polygon(0 0,100% 0,92% 100%,0 100%);color:#fff}
+.side.b{background:var(--c);clip-path:polygon(8% 0,100% 0,100% 100%,0 100%);text-align:right}
+.side::after{content:"";position:absolute;inset:0;background:radial-gradient(#0000002a 1.5px,transparent 1.8px) 0 0/10px 10px;pointer-events:none}
+.side>*{position:relative;z-index:1}
+.side .tag{font-family:Bangers,Impact;font-size:22px;line-height:1;opacity:.85}
+.side .nm{font-family:Bangers,Impact;font-size:clamp(34px,5.5vw,64px);line-height:1.02;text-wrap:balance;overflow-wrap:anywhere;-webkit-text-stroke:1.5px #111;paint-order:stroke fill}
+.side.b .nm{color:#fff}
+.side .who{font-weight:800;font-size:18px}
+.side .vv{display:flex;align-items:center;gap:12px}.side.b .vv{justify-content:flex-end}
+.side .vv b{font-family:Bangers,Impact;font-size:clamp(56px,8vw,96px);line-height:.9;color:var(--y);-webkit-text-stroke:2px #111;paint-order:stroke fill}
+.side .vv button{width:56px;height:56px;border:3px solid #111;border-radius:50%;background:var(--y);color:#111;font-size:28px;font-weight:800;box-shadow:3px 3px 0 #111}
+.side.w{outline:6px solid var(--y);outline-offset:-10px}
+.side.l{filter:grayscale(1) brightness(.75)}
+.side .stamp{position:absolute;z-index:2;top:12px;right:12px;font-family:Bangers,Impact;font-size:44px;color:var(--y);-webkit-text-stroke:2px #111;paint-order:stroke fill;transform:rotate(-12deg);animation:pop .4s cubic-bezier(.3,1.8,.5,1)}
+.side.b .stamp{right:auto;left:12px;transform:rotate(12deg)}
+.vs{align-self:center;z-index:3;margin:0 -28px;width:clamp(80px,11vw,120px)}
+.dfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;align-items:center}
+.dfoot .big{min-height:56px;padding:10px 26px;font-family:Bangers,Impact;font-size:28px;letter-spacing:.03em;background:var(--y);color:#111}
+.dfoot .msg{flex-basis:100%;text-align:center;font-size:15px}
+.wait{text-align:center;padding:40px 16px;border:4px dashed var(--line);font-weight:600}
+.duel .champ{min-height:300px}
+@media(max-width:600px){.ring{grid-template-columns:minmax(0,1fr)}.side.a,.side.b{clip-path:none;text-align:left;min-height:0}.side.b .vv{justify-content:flex-start}.side.b .stamp{left:auto;right:12px}.vs{margin:-26px auto;width:84px}}
+</style>
+<section class="band wrap" id="duelView" hidden>
+  <div class="duel" id="duel"></div>
+</section>
+
+<style>
+.roster{background:var(--panel);border-top:4px solid var(--line);border-bottom:4px solid var(--line)}
+.roster h2{margin:0 0 4px;font-size:34px;line-height:1}
+.note{margin:0 0 16px;font-size:14px;opacity:.75}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{border:3px solid var(--line);border-radius:4px;padding:10px;display:grid;gap:6px;background:var(--bg)}
+.card .num{font-family:Bangers,Impact;font-size:22px;color:var(--m);line-height:1}
+.card label{font-size:13px;font-weight:600}
+.card input{width:100%;font:16px Rubik,sans-serif;padding:8px 10px;border:2px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+</style>
+<section class="band roster">
+  <div class="wrap">
+    <h2>Las aspirantes</h2>
+    <p class="note">Nombres de ejemplo: cámbialos por apodos. Los cambios se guardan en este navegador. Gana cada duelo la que reciba más votos como «peor».</p>
+    <div class="grid" id="roster"></div>
+  </div>
+</section>
+
+<script>
+{
+const K='batalla-exs-2026';
+const RN=['Cuartos','Semis','Final'];
+const sample=[['La del Tinder de Sitges','ex de Arnau'],['La que se quedó la Nespresso','ex de Pol'],['La influencer de brunch','ex de Marc'],['La que leía el horóscopo en voz alta','ex de Dani'],['La que cortó por WhatsApp','ex de Jordi'],['La de Erasmus que no volvió','ex de Álex'],['La que nunca pagaba la ronda','ex de Bernat'],['La que vino con su madre a la primera cita','ex de Oriol']];
+let S;
+const fresh=()=>({e:sample.map(([n,by])=>({n,by})),m:{}});
+try{S=JSON.parse(localStorage.getItem(K))}catch(_){}
+if(!S||!Array.isArray(S.e)||S.e.length!==8)S=fresh();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mk=(r,i)=>S.m[r+'-'+i]||(S.m[r+'-'+i]={va:0,vb:0,w:null});
+const winner=(r,i)=>{const x=S.m[r+'-'+i];if(!x||!x.w)return null;const p=sides(r,i);return x.w==='a'?p[0]:p[1]};
+function sides(r,i){return r===0?[2*i,2*i+1]:[winner(r-1,2*i),winner(r-1,2*i+1)]}
+function clearAfter(r,i){for(let k=r+1,j=i>>1;k<3;k++,j>>=1)delete S.m[k+'-'+j]}
+const msgs={};
+
+function fighter(idx,side,x,r,i,ready){
+  if(idx==null)return `<div class="f tbd"><span class="n">Por decidir</span></div>`;
+  const e=S.e[idx],v=side==='a'?x.va:x.vb;
+  const cls=x.w?(x.w===side?' w':' l'):'';
+  const vote=ready&&!x.w?`<div class="vote"><button data-a="minus" data-r="${r}" data-i="${i}" data-s="${side}" aria-label="Quitar voto">−</button><b>${v}</b><button data-a="plus" data-r="${r}" data-i="${i}" data-s="${side}" aria-label="Añadir voto">+</button></div>`:`<div class="vote"><b>${ready?v:''}</b></div>`;
+  return `<div class="f${cls}"><span class="n">${esc(e.n)}<span class="by">${esc(e.by)}</span></span>${vote}</div>`;
+}
+function card(r,i){
+  const [a,b]=sides(r,i),x=mk(r,i),ready=a!=null&&b!=null;
+  const acts=!ready?'':x.w?`<div class="acts"><button class="undo" data-a="undo" data-r="${r}" data-i="${i}">↺ Deshacer</button></div>`
+    :`<div class="acts"><button data-a="ko" data-r="${r}" data-i="${i}">¡K.O.! Cerrar</button></div>`;
+  return `<div class="match${x.w?' done':''}" data-id="${r}-${i}">${x.w?'<span class="ko" aria-hidden="true">K.O.!</span>':''}${fighter(a,'a',x,r,i,ready)}${fighter(b,'b',x,r,i,ready)}${acts}<p class="msg" aria-live="polite">${esc(msgs[r+'-'+i]||'')}</p></div>`;
+}
+const LINKS=[['0-0','1-0','L'],['0-1','1-0','L'],['1-0','2-0','L'],['0-2','1-1','R'],['0-3','1-1','R'],['1-1','2-0','R']];
+function wires(){
+  const bk=document.getElementById('bracket'),svg=bk.querySelector('svg');if(!svg||!bk.offsetWidth)return;
+  const o=bk.getBoundingClientRect(),q=id=>bk.querySelector(`[data-id="${id}"]`).getBoundingClientRect();
+  svg.setAttribute('viewBox',`0 0 ${o.width} ${o.height}`);
+  svg.innerHTML=LINKS.map(([c,p,side])=>{
+    const A=q(c),B=q(p),y1=A.top+A.height/2-o.top,y2=B.top+B.height/2-o.top;
+    const x1=(side==='L'?A.right:A.left)-o.left,x2=(side==='L'?B.left:B.right)-o.left,xm=(x1+x2)/2;
+    const done=(S.m[c]||{}).w;
+    return `<path d="M${x1} ${y1}H${xm}V${y2}H${x2}" fill="none" stroke="${done?'#ff2e88':'currentColor'}" stroke-width="${done?6:4}" stroke-linejoin="miter"/>`;
+  }).join('');
+}
+function render(){
+  const c=winner(2,0);
+  const champ=c==null?`<div class="champ empty"><span class="lbl">La peor ex de la gala</span><span class="who">???</span><span class="by">Esperando a la final…</span></div>`
+    :`<div class="champ"><span class="lbl">🏆 La peor ex 2026</span><span class="who">${esc(S.e[c].n)}</span><span class="by">${esc(S.e[c].by)}</span></div>`;
+  document.getElementById('bracket').innerHTML=
+    `<svg aria-hidden="true"></svg><h2 class="rh">Cuartos</h2><h2 class="rh">Semis</h2><h2 class="rh fin">Final</h2><h2 class="rh">Semis</h2><h2 class="rh">Cuartos</h2>`+
+    `<div class="col">${card(0,0)}${card(0,1)}</div><div class="col">${card(1,0)}</div><div class="col mid">${champ}${card(2,0)}</div><div class="col">${card(1,1)}</div><div class="col">${card(0,2)}${card(0,3)}</div>`;
+  wires();
+  renderDuel();
+}
+const ORDER=[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[2,0]];
+let cur=null;
+const isOpen=([r,i])=>{const [a,b]=sides(r,i);return a!=null&&b!=null&&!(S.m[r+'-'+i]||{}).w};
+const firstOpen=()=>{const k=ORDER.findIndex(isOpen);return k<0?ORDER.length:k};
+const vsSvg=`<svg class="vs" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,2 61,30 92,18 74,44 98,58 67,63 74,95 50,74 26,95 33,63 2,58 26,44 8,18 39,30" fill="#ffd400" stroke="#111" stroke-width="4" stroke-linejoin="round"/><text x="50" y="62" text-anchor="middle" font-family="Bangers,Impact" font-size="30" fill="#ff2e88" stroke="#111" stroke-width="1.5">VS</text></svg>`;
+function renderDuel(){
+  const el=document.getElementById('duel');
+  if(cur==null)cur=firstOpen();
+  const nav=(label)=>`<div class="dnav"><button class="btn" data-a="prev" aria-label="Duelo anterior" ${cur<=0?'disabled':''}>◀</button><span class="lbl">${label}</span><button class="btn" data-a="next" aria-label="Duelo siguiente" ${cur>=ORDER.length?'disabled':''}>▶</button></div>`;
+  if(cur>=ORDER.length){
+    const c=winner(2,0);
+    el.innerHTML=nav('Gran final')+(c==null?`<div class="wait">Aún no hay ganadora: faltan duelos por cerrar.</div>`
+      :`<div class="champ"><span class="lbl">🏆 La peor ex de la gala 2026</span><span class="who">${esc(S.e[c].n)}</span><span class="by">${esc(S.e[c].by)}</span></div>`);
+    return;
+  }
+  const [r,i]=ORDER[cur],[a,b]=sides(r,i),x=mk(r,i),id=r+'-'+i;
+  const label=r===2?'¡La gran final!':`${RN[r]} · duelo ${i+1} de ${4>>r}`;
+  if(a==null||b==null){el.innerHTML=nav(label)+`<div class="wait">Este duelo espera a que se cierren los anteriores.</div>`;return}
+  const side=(idx,s,v)=>{
+    const e=S.e[idx],st=x.w?(x.w===s?' w':' l'):'';
+    const ctrl=x.w?`<b>${v}</b>`:(s==='a'?`<b>${v}</b><button data-a="minus" data-r="${r}" data-i="${i}" data-s="${s}" aria-label="Quitar voto">−</button><button data-a="plus" data-r="${r}" data-i="${i}" data-s="${s}" aria-label="Añadir voto">+</button>`
+      :`<button data-a="minus" data-r="${r}" data-i="${i}" data-s="${s}" aria-label="Quitar voto">−</button><button data-a="plus" data-r="${r}" data-i="${i}" data-s="${s}" aria-label="Añadir voto">+</button><b>${v}</b>`);
+    return `<div class="side ${s}${st}">${x.w===s?'<span class="stamp">¡PEOR!</span>':''}<div><div class="tag">${s==='a'?'Esquina rosa':'Esquina azul'}</div><div class="nm">${esc(e.n)}</div><div class="who">${esc(e.by)}</div></div><div class="vv">${ctrl}</div></div>`;
+  };
+  const foot=x.w?`<button class="btn" data-a="undo" data-r="${r}" data-i="${i}">↺ Deshacer</button><button class="btn big" data-a="next">Siguiente duelo ▶</button>`
+    :`<button class="btn big" data-a="ko" data-r="${r}" data-i="${i}">¡K.O.! Cerrar duelo</button>`;
+  el.innerHTML=nav(label)+`<div class="ring">${side(a,'a',x.va)}${vsSvg}${side(b,'b',x.vb)}</div><div class="dfoot">${foot}<p class="msg" aria-live="polite">${esc(msgs[id]||'')}</p></div>`;
+}
+function setView(v){
+  const d=v==='duelos';
+  document.querySelector('main').hidden=d;document.getElementById('duelView').hidden=!d;
+  for(const [bid,on] of [['vB',!d],['vD',d]]){const b=document.getElementById(bid);b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
+  if(d){cur=firstOpen();renderDuel()}else wires();
+  const h=d?'#duelos':'';if(location.hash!==h){try{history.replaceState(null,'',h||location.pathname+location.search)}catch(_){}}
+}
+document.getElementById('vB').addEventListener('click',()=>setView('bracket'));
+document.getElementById('vD').addEventListener('click',()=>setView('duelos'));
+addEventListener('hashchange',()=>setView(location.hash==='#duelos'?'duelos':'bracket'));
+addEventListener('keydown',ev=>{
+  if(document.getElementById('duelView').hidden||ev.target.closest('input'))return;
+  if(ev.key==='ArrowLeft'&&cur>0){cur--;renderDuel()}
+  if(ev.key==='ArrowRight'&&cur<ORDER.length){cur++;renderDuel()}
+});
+function renderRoster(){
+  document.getElementById('roster').innerHTML=S.e.map((e,k)=>`<div class="card"><span class="num">Aspirante ${k+1}</span><label for="n${k}">Apodo</label><input id="n${k}" data-k="${k}" data-f="n" value="${esc(e.n)}" maxlength="60"><label for="b${k}">Sufrida por</label><input id="b${k}" data-k="${k}" data-f="by" value="${esc(e.by)}" maxlength="40"></div>`).join('');
+}
+const onAct=ev=>{
+  const t=ev.target.closest('button[data-a]');if(!t)return;
+  if(t.dataset.a==='prev'){if(cur>0)cur--;renderDuel();return}
+  if(t.dataset.a==='next'){if(cur<ORDER.length)cur++;renderDuel();return}
+  const r=+t.dataset.r,i=+t.dataset.i,x=mk(r,i),id=r+'-'+i,a=t.dataset.a;
+  delete msgs[id];
+  if(a==='plus'||a==='minus'){const k=t.dataset.s==='a'?'va':'vb';x[k]=Math.max(0,x[k]+(a==='plus'?1:-1))}
+  else if(a==='ko'){if(x.va===x.vb){msgs[id]='¡Empate! Que alguien desempate con un voto más.'}else x.w=x.va>x.vb?'a':'b'}
+  else if(a==='undo'){x.w=null;clearAfter(r,i)}
+  save();render();
+};
+document.getElementById('bracket').addEventListener('click',onAct);
+document.getElementById('duel').addEventListener('click',onAct);
+document.getElementById('roster').addEventListener('input',ev=>{
+  const t=ev.target;if(!t.dataset.k)return;S.e[+t.dataset.k][t.dataset.f]=t.value;save();render();
+});
+document.getElementById('shuffle').addEventListener('click',()=>{
+  if(Object.values(S.m).some(x=>x.w||x.va||x.vb)&&!document.getElementById('shuffle').dataset.sure){
+    const b=document.getElementById('shuffle');b.dataset.sure=1;b.textContent='¿Seguro? Borra votos';setTimeout(()=>{delete b.dataset.sure;b.textContent='🔀 Sortear cruces'},3000);return;
+  }
+  for(let k=S.e.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[S.e[k],S.e[j]]=[S.e[j],S.e[k]]}
+  const sb=document.getElementById('shuffle');delete sb.dataset.sure;sb.textContent='🔀 Sortear cruces';
+  S.m={};cur=null;save();renderRoster();render();
+});
+const rb=document.getElementById('reset');
+rb.addEventListener('click',()=>{
+  if(!rb.dataset.sure){rb.dataset.sure=1;rb.textContent='¿Borrar votos?';setTimeout(()=>{delete rb.dataset.sure;rb.textContent='Reiniciar'},3000);return}
+  S.m={};cur=null;delete rb.dataset.sure;rb.textContent='Reiniciar';save();render();
+});
+renderRoster();render();
+const bro=new ResizeObserver(wires);bro.observe(document.getElementById('bracket'));
+try{document.fonts.ready.then(wires)}catch(_){}
+if(location.hash==='#duelos')setView('duelos');
+}
+</script>
+</body>
+</html>

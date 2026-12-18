@@ -54,6 +54,7 @@ h1{margin:0;font-size:clamp(40px,8vw,64px);line-height:1;color:var(--y);-webkit-
       <button class="btn" id="vD" role="tab" aria-selected="false">1 vs 1</button>
       <button class="btn" id="vR" role="tab" aria-selected="false">🏆 Ranking</button>
     </div>
+    <button class="btn hot" id="apGo">🎬 Modo gala</button>
     <button class="btn" id="mob" aria-expanded="false" aria-controls="qr">📱 Mostrar QR</button>
     <button class="btn" id="shuffle">🔀 Sortear cruces</button>
     <button class="btn hot" id="reset">Reiniciar</button>
@@ -121,6 +122,28 @@ button.side .tap{font-family:Bangers,Impact;font-size:26px;letter-spacing:.03em;
 @keyframes hero{from{transform:scale(.2) rotate(-14deg);opacity:0}}
 button.side:active{transform:scale(.97)}
 .phone .tools,.phone main,.phone #duelView,.phone #gameView,.phone #rankView,.phone .roster,.phone #joinPanel{display:none!important}
+/* Modo gala: pantalla fija del portátil */
+#showTop,#showBar{display:none}
+body.show{height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+body.show>header,body.show>main,body.show>.roster,body.show>#joinPanel{display:none!important}
+body.show>#showTop,body.show>#showBar{display:flex}
+body.show>section.band:not([hidden]){overflow:auto;min-height:0;padding-block:clamp(8px,2vh,20px);display:grid;align-content:center;max-width:1400px;width:100%}
+#showTop{align-items:center;justify-content:space-between;gap:16px;padding:8px max(3vw,16px);background:var(--panel);border-bottom:4px solid var(--line)}
+#showTop .st{font-family:Bangers,Impact;font-size:clamp(26px,3vw,40px);line-height:1;color:var(--y);-webkit-text-stroke:1.5px #111;paint-order:stroke fill;text-shadow:3px 3px 0 var(--m)}
+#apStep{font-family:Bangers,Impact;font-size:clamp(22px,2.6vw,36px);line-height:1.1;text-align:center;flex:1}
+.sjoin{display:flex;align-items:center;gap:10px;font-weight:800;text-align:right}
+.sjoin .code{font-size:26px}
+#qr2{background:#fff;padding:5px;border:3px solid var(--line);line-height:0}
+#qr2:empty{display:none}
+#qr2 img,#qr2 canvas{width:96px;height:96px}
+#showBar{align-items:center;justify-content:space-between;gap:12px;padding:8px max(3vw,16px);background:var(--panel);border-top:4px solid var(--line);flex-wrap:wrap}
+#showBar .msg{flex:1;text-align:center;font-size:15px}
+.dots{display:flex;gap:6px;align-items:center;font-weight:800}
+.dots i{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);background:var(--bg)}
+.dots i.d{background:var(--m)}.dots i.c{background:var(--y);animation:tick 1s infinite}
+body.show .dfoot .btn:not(.tmr),body.show .dnav .btn{display:none}
+body.show .side{min-height:clamp(200px,36vh,380px)}
+body.show .gstage{min-height:clamp(240px,40vh,420px)}
 /* Panel: minijuegos */
 .gbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .gbtns .btn{text-align:left}
@@ -207,6 +230,11 @@ button.side:active{transform:scale(.97)}
 #phone .dnav{justify-content:center}
 #phone .msg{text-align:center;font-size:15px}
 </style>
+<div id="showTop">
+  <span class="st">Batalla de Exs</span>
+  <span id="apStep" aria-live="polite"></span>
+  <div class="sjoin"><div><div>Únete: sala <span class="code" id="scode"></span></div><div id="sn"></div></div><div id="qr2" role="img" aria-label="Código QR para votar"></div></div>
+</div>
 <section class="band wrap" id="joinPanel" style="padding-bottom:0">
   <div class="joinbox">
     <div id="qr" role="img" aria-label="Código QR para votar" hidden></div>
@@ -336,6 +364,11 @@ button.side:active{transform:scale(.97)}
   </div>
 </section>
 
+<div id="showBar">
+  <div class="dots" id="dots" aria-label="Progreso de la gala"></div>
+  <span class="msg" id="apMsg"></span>
+  <div class="tools"><button class="btn" id="apPause">⏸ Pausa</button><button class="btn" id="apSkip">⏭ Saltar</button><button class="btn" id="apExit">✕ Salir</button></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -474,6 +507,11 @@ function draw(){
     return;
   }
   if(st.t==='game'){drawGame();return}
+  if(st.t==='rank'){
+    const pl=st.pl||[],r=myRow();
+    el.innerHTML=meBar()+lbl('🏆 Clasificación')+`<div class="rank mini">${rankRows(pl,dev,8)}</div>`+(r&&r.k>=8?`<p class="gdesc">Vas en el puesto #${r.k+1} con ${fmt(r.pts)} puntos</p>`:'')+`<p class="msg" style="text-align:center">El siguiente duelo empieza enseguida…</p>`;
+    return;
+  }
   const mine=my[st.id]||null;
   if(st.t==='open'){
     const over=Date.now()>ends;
@@ -555,7 +593,7 @@ if(live){
   live.ch.on('broadcast',{event:'state'},({payload:p})=>{
     if(!p||typeof p!=='object')return;
     const {left:l,el:e,...rest}=p,ns=JSON.stringify(rest);
-    if((p.t==='open'||(p.t==='game'&&p.ph==='bet'))&&(ns!==sig||!st))ends=Date.now()+(+l||0);
+    if(p.t==='open'||(p.t==='game'&&p.ph==='bet'))ends=Date.now()+(+l||0);
     if(p.t==='game'&&p.ph==='play'&&typeof e==='number')pstart=Date.now()-e;
     if(ns!==sig){sig=ns;st=rest;draw()}
   });
@@ -601,6 +639,7 @@ const board=()=>Object.entries(S.p).map(([d,p])=>[d,p.n,p.pts]).sort((a,b)=>b[2]
 
 /* votación en directo: L = duelo abierto a los móviles */
 let duelSig='',rankSig='',view='bracket';const anim={intro:null,ko:null};
+let AP=null;
 let L=null,G=null,lastDone=null,lastKey=null,lastAward={},cmsg='',dur=+lsGet(K+'-dur')||20,status='wait';
 const lc=(id,s)=>L&&L.id===id?Object.values(L.votes).filter(v=>v===s).length:0;
 function fold(){if(!L)return;lastKey=L.key;const x=mkId(L.id);x.va+=lc(L.id,'a');x.vb+=lc(L.id,'b');L=null}
@@ -622,10 +661,17 @@ function award(Lc,w){
   return out;
 }
 function decide(id,x,Lc){
-  if(x.va===x.vb){msgs[id]=TIE;lastAward={};return}
-  x.w=x.va>x.vb?'a':'b';lastDone=id;anim.ko=id;lastAward=Lc?award(Lc,x.w):{};
+  let w,coin=false;
+  if(x.va===x.vb){if(!AP){msgs[id]=TIE;lastAward={};return}w=Math.random()<.5?'a':'b';coin=true}
+  else w=x.va>x.vb?'a':'b';
+  x.w=w;lastDone=id;anim.ko=id;lastAward=Lc?award(Lc,w):{};
+  if(coin)msgs[id]='¡Empate! Lo ha decidido la moneda 🪙';
 }
-function closeLive(){if(!L)return;const id=L.id,x=mkId(id),Lc=L;fold();decide(id,x,Lc);save();render()}
+function closeLive(){
+  if(!L)return;const id=L.id,x=mkId(id),Lc=L;fold();decide(id,x,Lc);save();
+  if(AP&&AP.step==='vote'){AP.step='ko';AP.until=Date.now()+6000}
+  try{render()}catch(e){console.error(e)}
+}
 
 function fighter(idx,side,x,r,i,ready){
   if(idx==null)return `<div class="f tbd"><span class="n">Por decidir</span></div>`;
@@ -940,11 +986,109 @@ $('ctl').addEventListener('click',ev=>{
 });
 $('ctl').addEventListener('change',ev=>{if(ev.target.id==='dur'){dur=+ev.target.value||20;lsSet(K+'-dur',String(dur))}});
 
+/* ── modo gala: todo avanza solo ── */
+const active=()=>Object.values(seen).filter(t=>Date.now()-t<25000).length;
+function apStart(){
+  if(status!=='on'){cmsg=offMsg();render();return}
+  const order=Object.keys(GAMES);for(let k=order.length-1;k>0;k--){const j=rnd(k+1);[order[k],order[j]]=[order[j],order[k]]}
+  AP={step:'',until:0,paused:false,order,gi:0};
+  document.body.classList.add('show');scrollTo(0,0);
+  if(!qr2Done&&window.QRCode&&location.protocol.startsWith('http')){new QRCode($('qr2'),{text:joinUrl,width:220,height:220,colorDark:'#111111',colorLight:'#ffffff'});qr2Done=true}
+  if(G){AP.step='game';setView('game')}else if(L){AP.step='vote';setView('duelos')}else if(winner(2,0)!=null)goRank();else goDuel();
+  render();
+}
+function apExit(){AP=null;document.body.classList.remove('show');render()}
+function goDuel(){
+  const k=firstOpen();if(k>=ORDER.length){goChamp();return}
+  const [r,i]=ORDER[k];
+  if(!openLive(r+'-'+i)){AP.step='wait';AP.until=Date.now()+3000;return}
+  AP.step='vote';save();setView('duelos');render();
+}
+function goGame(){
+  if(status!=='on'){goRank();return}
+  const key=AP.order[AP.gi%AP.order.length];AP.gi++;
+  startGame(key);if(G){G.ends=Date.now()+20000;AP.step='game';AP.until=0}else goRank();
+}
+function goRank(){
+  G=null;const fin=winner(2,0)!=null;
+  AP.step=fin?'final':'rank';AP.until=fin?0:Date.now()+6000;
+  setView('ranking');render();if(fin)fx.confetti(160);
+}
+function goChamp(){AP.step='champ';AP.until=Date.now()+9000;setView('duelos');render()}
+function apNext(){
+  switch(AP.step){
+    case 'wait':goDuel();break;
+    case 'ko':winner(2,0)!=null?goChamp():goGame();break;
+    case 'champ':goGame();break;
+    case 'game':goRank();break;
+    case 'rank':goDuel();break;
+  }
+}
+function apTick(){
+  if(!AP)return;const now=Date.now();
+  if(!AP.paused){
+    const n=active();
+    if(AP.step==='vote'&&L&&!L.early&&n>0&&Object.keys(L.votes).length>=n){L.early=true;L.ends=Math.min(L.ends,now+1500);pubSoon()}
+    /* red de seguridad: si la votación se pasa de tiempo, se cierra igualmente */
+    if(AP.step==='vote'&&L&&now>L.ends+2500)closeLive();
+    if(AP.step==='vote'&&!L){AP.step='ko';AP.until=now+3000}
+    if(AP.step==='game'&&G&&G.phase==='bet'&&now>G.ends+2500)closeBets();
+    if(AP.step==='game'&&G&&G.phase==='play'&&G.key!=='bomba'&&now-G.t0>(GAMES[G.key].dur||0)+4000)settle();
+    if(AP.step==='game'&&!G){AP.step='rank';AP.until=1}
+    if(AP.step==='game'&&G){
+      if(G.phase==='bet'&&!G.early&&n>0&&Object.keys(G.bets).length>=n){G.early=true;G.ends=Math.min(G.ends,now+1500);pubSoon()}
+      if(G.phase==='done'&&!AP.until)AP.until=now+7000;
+    }
+    if(AP.until&&now>AP.until){AP.until=0;apNext()}
+  }
+  apTop();
+}
+function apPause(){
+  if(!AP)return;const now=Date.now();
+  if(!AP.paused){AP.paused=true;AP.pAt=now}
+  else{const d=now-AP.pAt;AP.paused=false;if(L)L.ends+=d;if(G&&G.phase==='bet')G.ends+=d;if(AP.until)AP.until+=d;pubSoon()}
+  apTop();
+}
+function apSkip(){
+  if(!AP)return;if(AP.paused)apPause();
+  if(AP.step==='vote'){if(L){L.ends=Date.now()-1001;closeLive()}}
+  else if(AP.step==='game'){if(G&&G.phase==='bet')closeBets();else if(G&&G.phase==='done'){AP.until=0;apNext()}}
+  else if(AP.step!=='final'){AP.until=0;apNext()}
+}
+let apSig='';
+function apTop(){
+  if(!AP)return;
+  let t='',m='';
+  const lab=()=>{const k=firstOpen();if(L){const [r,i]=L.id.split('-').map(Number);return labelOf(r,i)}if(lastDone){const [r,i]=lastDone.split('-').map(Number);return labelOf(r,i)}return k<ORDER.length?labelOf(...ORDER[k]):''};
+  switch(AP.step){
+    case 'vote':{const n=L?Object.keys(L.votes).length:0;t=lab()+' · ¡Votad desde el móvil!';m=`${n} de ${active()} ${active()===1?'móvil ha':'móviles han'} votado`;break}
+    case 'ko':t=lab()+' · ¡K.O.!';m='Ahora, minijuego…';break;
+    case 'game':{const gd=G&&GAMES[G.key];t=gd?`Minijuego ${AP.gi} de 7 · ${gd.e} ${gd.n}`:'Minijuego';m=G?(G.phase==='bet'?`${Object.keys(G.bets).length} de ${active()} han apostado`:G.phase==='play'?'¡No va más!':'Resultados'):'';break}
+    case 'rank':t='🏆 Clasificación';m='El siguiente duelo empieza enseguida…';break;
+    case 'champ':t='¡La peor ex de la gala!';m='Última apuesta antes de la clasificación final…';break;
+    case 'final':t='🏆 Clasificación final';m='¡Gracias por jugar!';break;
+    case 'wait':t='Esperando conexión…';m=offMsg();break;
+  }
+  if(AP.paused)t='⏸ En pausa · '+t;
+  const dots=ORDER.map(([r,i])=>{const x=S.m[r+'-'+i];return x&&x.w?'d':L&&L.id===r+'-'+i?'c':''});
+  const sg=[t,m,dots.join(),AP.paused,Object.keys(S.p).length,active()].join('|');if(sg===apSig)return;apSig=sg;
+  $('apStep').textContent=t;$('apMsg').textContent=m;
+  $('dots').innerHTML=dots.map(c=>`<i class="${c}"></i>`).join('')+`<span style="margin-left:6px">Duelos</span>`;
+  $('sn').textContent=`${Object.keys(S.p).length} jugadores · ${active()} conectados`;
+  $('apPause').textContent=AP.paused?'▶ Seguir':'⏸ Pausa';
+  $('apSkip').disabled=AP.step==='final';
+}
+let qr2Done=false;
+$('apGo').addEventListener('click',apStart);
+$('apPause').addEventListener('click',apPause);
+$('apSkip').addEventListener('click',apSkip);
+$('apExit').addEventListener('click',apExit);
+
 /* ── sala y conexión con los móviles ── */
 let code=lsGet(K+'-sala');
 if(!code){code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');lsSet(K+'-sala',code)}
 const joinUrl=location.origin+location.pathname+'?sala='+code;
-$('jurl').textContent=joinUrl;$('jcode').textContent=code;
+$('jurl').textContent=joinUrl;$('jcode').textContent=code;$('scode').textContent=code;
 let qrDone=false;
 $('mob').addEventListener('click',()=>{
   const p=$('qr'),open=p.hidden;p.hidden=!open;$('mob').textContent=open?'📱 Ocultar QR':'📱 Mostrar QR';if(open)$('joinPanel').scrollIntoView({behavior:'smooth',block:'start'});
@@ -970,6 +1114,7 @@ function stateNow(){
     return {pl,t:'game',id:G.id,g:G.key,n:gd.n,e:gd.e,d:gd.d,ph:G.phase,opts:G.opts,I:G.I,bd:Object.keys(G.bets),cash:Object.keys(G.cash),
       left:G.phase==='bet'?G.ends-now:0,el:G.phase==='play'?now-G.t0:0,res,pay:G.phase==='done'?G.pay:null,rt:G.phase==='done'?G.rt:''};
   }
+  if(AP&&AP.step==='rank')return {pl,t:'rank'};
   if(L){const [r,i]=L.id.split('-').map(Number),[a,b]=sides(r,i);if(a!=null&&b!=null)return {pl,t:'open',id:L.key,label:labelOf(r,i),a:ent(a),b:ent(b),left:L.ends-Date.now()}}
   const c=winner(2,0);if(c!=null)return {pl,t:'champ',c:ent(c)};
   if(lastDone){const [r,i]=lastDone.split('-').map(Number),x=S.m[lastDone],[a,b]=sides(r,i);if(x&&x.w&&a!=null&&b!=null)return {pl,t:'result',id:lastKey||'m'+lastDone,label:labelOf(r,i),a:ent(a),b:ent(b),va:x.va,vb:x.vb,w:x.w,aw:lastAward||{}}}
@@ -1009,6 +1154,8 @@ if(live){
 }
 setInterval(()=>{pub();showStatus()},4000);
 setInterval(()=>{
+  apTick();
+  if(AP&&AP.paused)return;
   if(G&&G.phase==='bet'){
     for(const id of ['gt','gtc']){const e=$(id);if(e){e.textContent=gsecs();e.classList.toggle('hot',gsecs()<=5)}}
     if(Date.now()>G.ends)closeBets();
